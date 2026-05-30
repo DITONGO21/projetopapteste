@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="GlucoConnect - Sistema Integrado de Monitorização de Diabetes. Protótipo Interativo e Estudo de Viabilidade para Projeto PAP.">
+    <title>GlucoConnect - Monitorização de Diabetes</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN for beautiful analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Top Premium Navigation -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo">
+                <i class="fa-solid fa-droplet droplet-icon animate-pulse"></i>
+                <span class="brand-name">Gluco<span>Connect</span></span>
+                <span class="badge-pap">PROTÓTIPO PAP</span>
+            </div>
+            
+            <div class="role-selector-container">
+                <span class="selector-label"><i class="fa-solid fa-user-gear"></i> Ver como:</span>
+                <div class="role-buttons">
+                    <button class="role-btn active" id="btn-patient" onclick="switchRole('patient')">
+                        <i class="fa-solid fa-hospital-user"></i> Paciente
+                    </button>
+                    <button class="role-btn" id="btn-doctor" onclick="switchRole('doctor')">
+                        <i class="fa-solid fa-user-md"></i> Médico
+                    </button>
+                    <button class="role-btn" id="btn-admin" onclick="switchRole('admin')">
+                        <i class="fa-solid fa-shield-halved"></i> Admin
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <div class="main-container">
+            
+            <!-- Left Side: Simulator (Visible on all roles to facilitate demonstrations) -->
+            <section class="simulator-panel" id="simulator-section">
+                <div class="simulator-card glass">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-microchip chip-icon animate-spin-slow"></i> Simulador de Hardware (ESP32)</h3>
+                        <span class="status-indicator online">
+                            <span class="dot"></span> Online (Wi-Fi)
+                        </span>
+                    </div>
+                    
+                    <div class="device-mockup">
+                        <div class="device-body">
+                            <div class="device-screen">
+                                <span class="screen-label">GLUCOMETRO IoT</span>
+                                <div class="screen-value">
+                                    <span id="screen-num">115</span>
+                                    <span class="screen-unit">mg/dL</span>
+                                </div>
+                                <div class="screen-status status-normal" id="screen-status">SAUDÁVEL</div>
+                            </div>
+                            <div class="device-button-ring">
+                                <div class="device-center-btn"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="simulator-controls">
+                        <label for="glucose-slider" class="slider-label">
+                            <span>Ajustar Glicemia:</span>
+                            <strong id="slider-val">115 mg/dL</strong>
+                        </label>
+                        <input type="range" id="glucose-slider" min="40" max="350" value="115" class="range-slider" oninput="updateSimulatorValue(this.value)">
+                        
+                        <div class="simulation-feedback" id="sim-feedback">
+                            Arraste o slider para simular o teste de sangue e clique no botão abaixo para enviar os dados via rede.
+                        </div>
+
+                        <button class="btn-send-data" id="btn-simulate-send" onclick="simulateDeviceSend()">
+                            <i class="fa-solid fa-wifi"></i> Enviar Medição (HTTP POST)
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Content Area (Dynamically Changed) -->
+            <section class="dashboard-area">
+                
+                <!-- 1. PACIENT DASHBOARD -->
+                <div class="dashboard-view active" id="view-patient">
+                    <div class="welcome-banner">
+                        <div class="welcome-text">
+                            <h2>Olá, <strong>Breno Silva</strong>!</h2>
+                            <p>Aqui está o resumo da sua saúde nas últimas 24 horas.</p>
+                        </div>
+                        <div class="quick-status-badge status-normal" id="patient-status-badge">
+                            <i class="fa-solid fa-circle-check"></i> Valores Controlados
+                        </div>
+                    </div>
+
+                    <!-- Metrics Grid -->
+                    <div class="metrics-grid">
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-latest">
+                                <i class="fa-solid fa-droplet"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Última Leitura</span>
+                                <h3 id="metric-last-val">115 <span class="unit">mg/dL</span></h3>
+                                <span class="metric-trend text-green" id="metric-last-time"><i class="fa-regular fa-clock"></i> há instantes</span>
+                            </div>
+                        </div>
+
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-avg">
+                                <i class="fa-solid fa-chart-line"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Média do Dia</span>
+                                <h3 id="metric-avg-val">122 <span class="unit">mg/dL</span></h3>
+                                <span class="metric-trend text-green"><i class="fa-solid fa-caret-down"></i> -4% vs ontem</span>
+                            </div>
+                        </div>
+
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-doctor">
+                                <i class="fa-solid fa-user-doctor"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Médico Associado</span>
+                                <h3>Dr. Carlos Antunes</h3>
+                                <span class="metric-trend text-muted">Consulta: 12 Junho</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts & Tables Layout -->
+                    <div class="dashboard-layout-row">
+                        <!-- Chart Card -->
+                        <div class="layout-card glass flex-chart">
+                            <div class="card-header-simple">
+                                <h4>Evolução das Leituras Diárias</h4>
+                                <span class="chart-legend"><span class="legend-dot bg-primary"></span> Glicémia (mg/dL)</span>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="glucoseChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- AI Assistant Interface -->
+                        <div class="layout-card glass flex-ai">
+                            <div class="card-header-ai">
+                                <div class="ai-title">
+                                    <div class="ai-avatar">
+                                        <i class="fa-solid fa-robot"></i>
+                                        <span class="active-dot"></span>
+                                    </div>
+                                    <div>
+                                        <h4>GlucoAI</h4>
+                                        <span class="ai-subtitle">Assistente de Diabetes Virtual</span>
+                                    </div>
+                                </div>
+                                <span class="ai-disclaimer-tab">Informativo</span>
+                            </div>
+                            
+                            <div class="ai-chat-body" id="chat-messages">
+                                <div class="chat-message system">
+                                    <div class="message-content">
+                                        <p>Olá Breno! Sou a <strong>GlucoAI</strong>. Analiso as medições do teu dispositivo IoT e dou-te recomendações personalizadas de hábitos, alimentação e desporto. Como te posso ajudar hoje?</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="ai-suggestions">
+                                <button class="suggest-btn" onclick="askAISuggestion('diet')">Que pequeno-almoço sugeres para o meu valor?</button>
+                                <button class="suggest-btn" onclick="askAISuggestion('exercise')">Posso fazer exercício físico agora?</button>
+                                <button class="suggest-btn" onclick="askAISuggestion('analysis')">Analisa a minha última medição de glicose</button>
+                            </div>
+
+                            <div class="ai-chat-input-area">
+                                <input type="text" id="ai-user-input" placeholder="Pergunte algo sobre a sua diabetes..." onkeydown="if(event.key === 'Enter') sendUserMessage()">
+                                <button class="btn-send-chat" onclick="sendUserMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- History Table -->
+                    <div class="layout-card glass margin-top">
+                        <div class="card-header-simple">
+                            <h4>Histórico Recente de Medições</h4>
+                            <button class="btn-text-only" onclick="exportSimulatedData()"><i class="fa-solid fa-file-export"></i> Exportar Dados</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Data/Hora</th>
+                                        <th>Nível de Glicose</th>
+                                        <th>Estado</th>
+                                        <th>Origem do Dado</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-table-body">
+                                    <!-- Dynamic rows will be inserted here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. DOCTOR DASHBOARD -->
+                <div class="dashboard-view" id="view-doctor">
+                    <div class="welcome-banner doc-banner">
+                        <div class="welcome-text">
+                            <h2>Painel Clínico - <strong>Dr. Carlos Antunes</strong></h2>
+                            <p>Gestão e acompanhamento clínico dos seus pacientes com diabetes.</p>
+                        </div>
+                        <div class="quick-status-badge status-warning">
+                            <i class="fa-solid fa-circle-exclamation"></i> 1 Paciente em Alerta
+                        </div>
+                    </div>
+
+                    <!-- Doctor Metrics Grid -->
+                    <div class="metrics-grid">
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-latest">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Pacientes Associados</span>
+                                <h3>18 Pacientes</h3>
+                                <span class="metric-trend text-green"><i class="fa-solid fa-plus"></i> 2 novos este mês</span>
+                            </div>
+                        </div>
+
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-doctor">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Alertas Críticos</span>
+                                <h3>1 Paciente</h3>
+                                <span class="metric-trend text-red"><strong id="doc-alert-name">Nenhum</strong> necessita de contacto</span>
+                            </div>
+                        </div>
+
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-avg">
+                                <i class="fa-solid fa-signal"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Adesão aos Dispositivos IoT</span>
+                                <h3>94% Activos</h3>
+                                <span class="metric-trend text-green"><i class="fa-solid fa-check"></i> Placas ESP32 a comunicar</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Patients Roster Table -->
+                    <div class="layout-card glass margin-top">
+                        <div class="card-header-simple">
+                            <h4>Monitorização dos Pacientes Activos</h4>
+                            <div class="search-box">
+                                <i class="fa-solid fa-search"></i>
+                                <input type="text" placeholder="Procurar paciente...">
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Paciente</th>
+                                        <th>Última Glicemia</th>
+                                        <th>Média Geral</th>
+                                        <th>Estado Clínico</th>
+                                        <th>Último Envio IoT</th>
+                                        <th>Ações Clínicas</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="alert-row" id="doc-patient-row-breno">
+                                        <td>
+                                            <div class="patient-profile-cell">
+                                                <div class="patient-avatar">BS</div>
+                                                <div>
+                                                    <strong>Breno Silva</strong>
+                                                    <span class="patient-subtext">Tipo 1 • 17 anos</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td id="doc-breno-last-val">115 mg/dL</td>
+                                        <td id="doc-breno-avg-val">122 mg/dL</td>
+                                        <td><span class="status-tag tag-normal" id="doc-breno-status-tag">Estável</span></td>
+                                        <td id="doc-breno-last-time">Há segundos</td>
+                                        <td>
+                                            <div class="action-buttons-group">
+                                                <button class="action-btn view-btn" onclick="switchRole('patient')"><i class="fa-solid fa-eye"></i> Ver Prontuário</button>
+                                                <button class="action-btn contact-btn" onclick="alert('Mensagem enviada para Breno Silva: Por favor, beba água e repita o teste em 1 hora.')"><i class="fa-solid fa-comment-medical"></i> Prescrever</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <div class="patient-profile-cell">
+                                                <div class="patient-avatar">AM</div>
+                                                <div>
+                                                    <strong>Ana Martins</strong>
+                                                    <span class="patient-subtext">Tipo 2 • 54 anos</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>142 mg/dL</td>
+                                        <td>138 mg/dL</td>
+                                        <td><span class="status-tag tag-warning">Moderado</span></td>
+                                        <td>Há 2 horas</td>
+                                        <td>
+                                            <div class="action-buttons-group">
+                                                <button class="action-btn view-btn"><i class="fa-solid fa-eye"></i> Ver</button>
+                                                <button class="action-btn contact-btn"><i class="fa-solid fa-comment-medical"></i> Prescrever</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <div class="patient-profile-cell">
+                                                <div class="patient-avatar">CO</div>
+                                                <div>
+                                                    <strong>Carlos Oliveira</strong>
+                                                    <span class="patient-subtext">Tipo 1 • 28 anos</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>85 mg/dL</td>
+                                        <td>105 mg/dL</td>
+                                        <td><span class="status-tag tag-normal">Excelente</span></td>
+                                        <td>Há 1 dia</td>
+                                        <td>
+                                            <div class="action-buttons-group">
+                                                <button class="action-btn view-btn"><i class="fa-solid fa-eye"></i> Ver</button>
+                                                <button class="action-btn contact-btn"><i class="fa-solid fa-comment-medical"></i> Prescrever</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. ADMIN DASHBOARD -->
+                <div class="dashboard-view" id="view-admin">
+                    <div class="welcome-banner admin-banner">
+                        <div class="welcome-text">
+                            <h2>Administração Central</h2>
+                            <p>Gestão geral da plataforma, utilizadores, hardware IoT e logs de sistema.</p>
+                        </div>
+                        <div class="quick-status-badge status-normal">
+                            <i class="fa-solid fa-shield-check"></i> Segurança Ativa (SSL)
+                        </div>
+                    </div>
+
+                    <!-- Admin Statistics Grid -->
+                    <div class="metrics-grid">
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-latest">
+                                <i class="fa-solid fa-database"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Contas Ativas</span>
+                                <h3>412 Contas</h3>
+                                <span class="metric-trend text-green">98 Pacientes | 14 Médicos</span>
+                            </div>
+                        </div>
+
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-avg">
+                                <i class="fa-solid fa-server"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Dispositivos ESP32 Ativos</span>
+                                <h3>89 Dispositivos</h3>
+                                <span class="metric-trend text-green"><i class="fa-solid fa-link"></i> Todos os tokens válidos</span>
+                            </div>
+                        </div>
+
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-doctor">
+                                <i class="fa-solid fa-microchip"></i>
+                            </div>
+                            <div class="metric-info">
+                                <span class="metric-label">Requisições de API (Hoje)</span>
+                                <h3>12,482 POSTs</h3>
+                                <span class="metric-trend text-green">Latência média: 45ms</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hardware & User Management -->
+                    <div class="dashboard-layout-row margin-top">
+                        <!-- Devices Log -->
+                        <div class="layout-card glass flex-chart">
+                            <div class="card-header-simple">
+                                <h4>Registos de Comunicação IoT (Hardware Gateway)</h4>
+                                <span class="status-indicator online">Ficheiro de Log Ativo</span>
+                            </div>
+                            <div class="log-console-container">
+                                <div class="log-console" id="admin-log-console">
+                                    <div class="log-line text-muted">[2026-05-26 15:10:02] API Gateway Iniciado...</div>
+                                    <div class="log-line text-green">[2026-05-26 15:10:05] Conexão estabelecida com a Base de Dados MySQL.</div>
+                                    <div class="log-line">[2026-05-26 15:11:15] RECEIVE: POST /api/v1/measurements de ESP32_MAC_001. Val: 122mg/dL. HTTP 201.</div>
+                                    <div class="log-line">[2026-05-26 15:12:40] RECEIVE: POST /api/v1/measurements de ESP32_MAC_002. Val: 142mg/dL. HTTP 201.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- System Configurations -->
+                        <div class="layout-card glass flex-ai">
+                            <div class="card-header-simple">
+                                <h4>Configurações do Sistema PAP</h4>
+                            </div>
+                            <div class="config-settings-form">
+                                <div class="form-group">
+                                    <label>Servidor API Gateway (URL)</label>
+                                    <input type="text" value="https://api.glucoconnect-pap.edu.pt/v1" disabled class="input-disabled">
+                                </div>
+                                <div class="form-group">
+                                    <label>Modelo de Linguagem da IA</label>
+                                    <select disabled class="input-disabled">
+                                        <option>Gemini 1.5 Flash (API Key Integrada)</option>
+                                        <option>GPT-4o Mini</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Limites Globais de Alerta (mg/dL)</label>
+                                    <div class="double-input">
+                                        <input type="number" value="70" title="Mínimo" disabled class="input-disabled">
+                                        <input type="number" value="180" title="Máximo" disabled class="input-disabled">
+                                    </div>
+                                </div>
+                                <button class="btn-send-data" style="margin-top: 15px;" onclick="alert('Configurações salvas apenas para fins de simulação.')">
+                                    <i class="fa-solid fa-floppy-disk"></i> Gravar Alterações
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <div class="footer-container">
+            <p>&copy; 2026 Projeto de Aptidão Profissional (PAP) - Monitorização de Diabetes. Desenvolvido para Avaliação Escolar.</p>
+            <p class="medical-disclaimer"><i class="fa-solid fa-triangle-exclamation"></i> <strong>Aviso Médico Importante:</strong> Esta aplicação é um protótipo escolar. Os dados e as recomendações de IA são meramente simulados e educacionais.</p>
+        </div>
+    </footer>
+
+    <!-- App Logic Script -->
+    <script src="app.js"></script>
+</body>
+</html>
